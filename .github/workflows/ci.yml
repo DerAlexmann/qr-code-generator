@@ -38,6 +38,15 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
         python-version: ["3.9", "3.13"]
+        # ubuntu-latest ist inzwischen Ubuntu 26.04, und dafuer bietet GitHub
+        # kein Python 3.9 mehr an. Die Untergrenze soll trotzdem geprueft
+        # bleiben - deshalb laeuft sie unter Linux auf Ubuntu 24.04.
+        exclude:
+          - os: ubuntu-latest
+            python-version: "3.9"
+        include:
+          - os: ubuntu-24.04
+            python-version: "3.9"
 
     steps:
       - uses: actions/checkout@v7

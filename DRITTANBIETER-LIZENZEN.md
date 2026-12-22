@@ -66,6 +66,11 @@ Die Sammlung entsteht beim Bauen durch `lizenztexte_sammeln.py` aus den Paketen,
 dafür installiert wurden. Sie passt damit immer zu genau der EXE, die daneben liegt –
 eine Kopie im Repository würde beim nächsten Versionssprung still veralten.
 
+Zwei Texte kommen dagegen aus dem Ordner `lizenzen/` dieses Repositorys und tragen
+keine Versionsnummer: **Raqm** und **aom**. Beide stecken in Pillow, fehlen aber in
+dessen Lizenzdatei. Das Skript bricht ab, wenn eine der beiden nicht mehr in Pillow zu
+finden ist.
+
 Nicht als Text enthalten, sondern verlinkt: Tcl/Tk, OpenSSL, zlib, bzip2, liblzma und
 Expat. Diese Bestandteile liegen im Windows-Build von Python, der ihre Lizenztexte nicht
 als eigene Dateien mitbringt. Sie stehen vollständig auf der
@@ -80,11 +85,16 @@ Der Quellcode des QR-Code-Generators selbst liegt zu jeder Version als ZIP am
 Pillow bindet seine Bilddecoder fest in die eigenen Erweiterungsmodule ein (`_imaging`,
 `_imagingcms`, `_imagingft`, `_webp`, `_avif`). Sie erscheinen deshalb nicht als eigene
 Dateien, sind aber mit in der EXE: **libjpeg-turbo, libpng, libtiff, libwebp, FreeType,
-HarfBuzz, Little CMS, OpenJPEG, libavif** (mit **aom** und **dav1d**), **brotli, XZ
-Utils** und **zlib**. Ihre vollständigen Lizenztexte stehen gesammelt in der
-[LICENSE-Datei von Pillow](https://github.com/python-pillow/Pillow/blob/main/LICENSE),
-die in jedem Pillow-Paket mitgeliefert wird und über `lizenztexte_sammeln.py` im Release
-landet.
+HarfBuzz, Raqm, Little CMS, OpenJPEG, libavif** (mit **aom** und **dav1d**), **brotli,
+XZ Utils** und **zlib**. Ihre Lizenztexte stehen gesammelt in der Lizenzdatei, die in
+jedem Pillow-Paket mitgeliefert wird und über `lizenztexte_sammeln.py` im Release landet.
+
+Zwei fehlen in dieser Datei. Ihre Texte liegen dem Release einzeln bei:
+
+| Bibliothek | Lizenz | Lizenztext und Quellcode |
+|---|---|---|
+| **Raqm** (in `_imagingft`) – Textlayout | MIT | [Lizenztext](lizenzen/Raqm-MIT.txt), [Quellcode](https://github.com/HOST-Oman/libraqm) |
+| **aom** (in `_avif`) – AV1-Encoder | BSD 2-Clause, dazu die Patentlizenz der Alliance for Open Media | [Lizenztext](lizenzen/aom-BSD-2-Clause.txt), [Quellcode](https://aomedia.googlesource.com/aom/) |
 
 ### Der Bootloader von PyInstaller
 
@@ -174,6 +184,10 @@ The collection is assembled at build time by `lizenztexte_sammeln.py` from the p
 that were installed for it. It therefore always matches the exact executable next to it –
 a copy kept in the repository would quietly go stale at the next version bump.
 
+Two texts come from this repository's `lizenzen/` folder instead and carry no version
+number: **Raqm** and **aom**. Both are part of Pillow but missing from its license file.
+The script aborts if either of them can no longer be found inside Pillow.
+
 Not included as text but linked: Tcl/Tk, OpenSSL, zlib, bzip2, liblzma and Expat. These
 parts live inside the Windows build of Python, which does not ship their license texts as
 separate files. They are printed in full on
@@ -188,11 +202,17 @@ The source code of the QR-Code-Generator itself is attached to every
 Pillow links its image decoders into its own extension modules (`_imaging`,
 `_imagingcms`, `_imagingft`, `_webp`, `_avif`). They therefore do not appear as separate
 files, but they are in the executable: **libjpeg-turbo, libpng, libtiff, libwebp,
-FreeType, HarfBuzz, Little CMS, OpenJPEG, libavif** (with **aom** and **dav1d**),
-**brotli, XZ Utils** and **zlib**. Their full license texts are collected in
-[Pillow's LICENSE file](https://github.com/python-pillow/Pillow/blob/main/LICENSE), which
-ships inside every Pillow package and reaches the release through
+FreeType, HarfBuzz, Raqm, Little CMS, OpenJPEG, libavif** (with **aom** and **dav1d**),
+**brotli, XZ Utils** and **zlib**. Their license texts are collected in the license file
+that ships inside every Pillow package and reaches the release through
 `lizenztexte_sammeln.py`.
+
+Two are missing from that file. Their texts are attached to the release separately:
+
+| Library | License | License text and source |
+|---|---|---|
+| **Raqm** (in `_imagingft`) – text layout | MIT | [license text](lizenzen/Raqm-MIT.txt), [source](https://github.com/HOST-Oman/libraqm) |
+| **aom** (in `_avif`) – AV1 encoder | BSD 2-Clause, plus the Alliance for Open Media patent license | [license text](lizenzen/aom-BSD-2-Clause.txt), [source](https://aomedia.googlesource.com/aom/) |
 
 ### PyInstaller's bootloader
 

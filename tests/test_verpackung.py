@@ -276,6 +276,10 @@ def test_quellpaket_enthaelt_die_genannten_dateien(release_jobs):
                   "lizenztexte_sammeln.py", "qr_code_generator.ico"):
         assert re.search(rf"cp .*\b{re.escape(datei)}\b.* out/QR-Code-Generator/",
                          quellpaket), f"{datei} fehlt im Quellpaket."
+    # Ein Ordner braucht -r, sonst laesst cp ihn aus.
+    assert "cp -r lizenzen out/QR-Code-Generator/" in quellpaket, (
+        "Der Ordner lizenzen/ fehlt im Quellpaket - lizenztexte_sammeln.py bricht ohne ihn ab."
+    )
 
 
 def test_volltexte_liegen_dem_release_bei(release):
@@ -363,11 +367,91 @@ def test_lizenztexte_werden_vollstaendig_eingesammelt(tmp_path):
     for teil in ("FreeType", "libjpeg", "zlib"):
         assert teil in text, f"In Pillows Lizenzdatei fehlt {teil}."
 
+    # Was in Pillows Datei fehlt, muss einzeln dabei sein.
+    for teil in modul.EINGEBUNDEN:
+        assert teil.datei in gesammelt, f"Der Lizenztext von {teil.name} fehlt."
+
     # Jede abgelegte Datei steht in der Uebersicht - sonst findet sie niemand.
     uebersicht = (ziel / modul.UEBERSICHT).read_text(encoding="utf-8")
     for name in gesammelt:
         if name != modul.UEBERSICHT:
             assert name in uebersicht, f"{name} fehlt in {modul.UEBERSICHT}."
+
+
+# Bibliothek, Lizenzangabe in der Tabelle und ein Satz, der nur im echten Text
+# steht. Hier ausgeschrieben statt aus dem Skript gelesen: Sonst verschwaende
+# mit einer geloeschten Zeile dort auch der Test dazu.
+NICHT_IN_PILLOWS_DATEI = [
+    ("Raqm", "MIT", "Khaled Hosny"),
+    ("aom", "BSD 2-Clause", "Alliance for Open Media Patent License 1.0"),
+]
+
+
+@pytest.mark.parametrize("bibliothek, lizenz, textstelle", NICHT_IN_PILLOWS_DATEI)
+def test_eingebundene_bibliotheken_haben_text_und_hinweis(bibliothek, lizenz, textstelle,
+                                                         haelften):
+    """Raqm und aom fehlen in Pillows Lizenzdatei und brauchen einen eigenen Text."""
+    modul = _lade("lizenztexte_eingebunden", "lizenztexte_sammeln.py")
+    teile = {teil.name: teil for teil in modul.EINGEBUNDEN}
+    assert bibliothek in teile, f"{bibliothek} steht nicht in EINGEBUNDEN."
+
+    text = (modul.LIZENZORDNER / teile[bibliothek].datei).read_text(encoding="utf-8")
+    assert textstelle in text
+
+    for sprache, haelfte in zip(("deutschen", "englischen"), haelften):
+        spalten = tabellenzeile(haelfte, bibliothek)
+        assert lizenz in spalten[2], f"Im {sprache} Teil fehlt {lizenz} bei {bibliothek}."
+        assert f"(lizenzen/{teile[bibliothek].datei})" in spalten[3], (
+            f"Im {sprache} Teil fehlt bei {bibliothek} der Verweis auf den Text."
+        )
+
+
+def test_lizenztexte_brechen_ab_wenn_eine_bibliothek_verschwindet(tmp_path, monkeypatch):
+    """Laesst Pillow eine Bibliothek weg, darf ihr Text nicht still liegen bleiben."""
+    modul = _lade("lizenztexte_verschwunden", "lizenztexte_sammeln.py")
+    erweiterung = tmp_path / "_avif.pyd"
+    teil = next(t for t in modul.EINGEBUNDEN if t.name == "aom")
+
+    class Spec:
+        origin = str(erweiterung)
+
+    monkeypatch.setattr(modul.importlib.util, "find_spec", lambda name: Spec)
+
+    erweiterung.write_bytes(b"\0" + teil.kennung + b"\0")
+    assert modul.eingebundene_lizenz(teil).name == teil.datei
+
+    erweiterung.write_bytes(b"etwas anderes")
+    with pytest.raises(SystemExit) as fehler:
+        modul.eingebundene_lizenz(teil)
+    assert "nicht mehr zu finden" in str(fehler.value)
+
+
+def test_lizenztexte_brechen_ohne_text_einer_bibliothek_ab(tmp_path, monkeypatch):
+    """Fehlt der Ordner lizenzen/, darf keine unvollstaendige Sammlung entstehen."""
+    modul = _lade("lizenztexte_ohne_ordner", "lizenztexte_sammeln.py")
+    teil = modul.EINGEBUNDEN[0]
+    erweiterung = tmp_path / "modul.pyd"
+    erweiterung.write_bytes(teil.kennung)
+
+    class Spec:
+        origin = str(erweiterung)
+
+    monkeypatch.setattr(modul.importlib.util, "find_spec", lambda name: Spec)
+    monkeypatch.setattr(modul, "LIZENZORDNER", tmp_path / "gibt-es-nicht")
+
+    with pytest.raises(SystemExit) as fehler:
+        modul.eingebundene_lizenz(teil)
+    assert teil.name in str(fehler.value) and "fehlt" in str(fehler.value)
+
+
+def test_lizenztexte_brechen_ohne_erweiterungsmodul_ab(monkeypatch):
+    """Ohne das Modul ist nicht zu klaeren, ob die Bibliothek eingebunden ist."""
+    modul = _lade("lizenztexte_ohne_modul", "lizenztexte_sammeln.py")
+    monkeypatch.setattr(modul.importlib.util, "find_spec", lambda name: None)
+
+    with pytest.raises(SystemExit) as fehler:
+        modul.eingebundene_lizenz(modul.EINGEBUNDEN[0])
+    assert "nicht installiert" in str(fehler.value)
 
 
 def test_lizenztexte_brechen_ohne_python_lizenz_ab(tmp_path, monkeypatch):
@@ -831,6 +915,21 @@ def test_ci_prueft_die_festgenagelten_versionen():
     # Ohne diese Variable darf der Lizenztext-Test ueberspringen - und waere
     # gruen, ohne etwas geprueft zu haben. Genau hier ist er Pflicht.
     assert 'PYINSTALLER_PFLICHT: "1"' in block
+
+
+def test_ci_prueft_python_39_auf_einem_ubuntu_das_es_noch_hat():
+    """Fuer Ubuntu 26.04 (ubuntu-latest) bietet GitHub kein Python 3.9 mehr an.
+
+    Der Lauf darf deshalb nicht auf ubuntu-latest stehen - aber auch nicht
+    ersatzlos wegfallen: Die READMEs sagen Python 3.9 zu.
+    """
+    block = jobs_zerlegen(CI_YML.read_text(encoding="utf-8"))["test"]
+    matrix = " ".join(block.split("steps:")[0].split())
+    assert re.search(r'python-version: \["3\.9"', matrix), "Python 3.9 fehlt in der Matrix."
+    # Bis zum Ende verglichen: Ein weiterer Ausschluss, etwa Windows mit 3.9,
+    # naehme sonst still einen Lauf weg.
+    assert matrix.endswith('exclude: - os: ubuntu-latest python-version: "3.9" '
+                           'include: - os: ubuntu-24.04 python-version: "3.9"')
 
 
 def test_dependabot_laesst_die_untergrenzen_in_ruhe():

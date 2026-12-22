@@ -42,6 +42,8 @@ jobs:
              requirements.txt requirements-build.txt \
              versionsinfo_erzeugen.py lizenztexte_sammeln.py \
              qr_code_generator.ico out/QR-Code-Generator/
+          # lizenztexte_sammeln.py liest diesen Ordner und bricht ohne ihn ab.
+          cp -r lizenzen out/QR-Code-Generator/
           # Schraegstriche im Ref-Namen werden ersetzt: Bei einem Probelauf von
           # einem Branch wie dependabot/pip/... zeigte der Pfad sonst in einen
           # Ordner, den es nicht gibt. Tags wie v1.1.8 bleiben, wie sie sind.

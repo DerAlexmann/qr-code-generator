@@ -4,15 +4,19 @@
 die zlib-Lizenz und die FreeType-Lizenz verlangen aber mehr als einen Verweis:
 Bei der Weitergabe eines Binärbündels muss der Lizenztext selbst beiliegen.
 
-Die Texte werden hier nicht ins Repository gelegt, sondern beim Bauen aus den
-Paketen geholt, die tatsächlich installiert sind. Das hat zwei Vorteile: Sie
-passen immer zu der Fassung, die in der EXE steckt, und es gibt keine Kopie,
-die beim nächsten Versionssprung still veraltet.
+Die Texte werden beim Bauen aus den Paketen geholt, die tatsächlich installiert
+sind. Das hat zwei Vorteile: Sie passen immer zu der Fassung, die in der EXE
+steckt, und es gibt keine Kopie, die beim nächsten Versionssprung still veraltet.
 
 Pillows Lizenzdatei ist dabei die wichtigste: Pillow bindet seine Bilddecoder
 fest in die eigenen Erweiterungsmodule ein und sammelt deren Lizenztexte –
 libjpeg-turbo, libpng, libtiff, libwebp, FreeType, HarfBuzz, Little CMS,
-OpenJPEG, libavif, brotli und zlib – vollständig in dieser einen Datei.
+OpenJPEG, libavif, dav1d, brotli und zlib – in dieser einen Datei.
+
+Zwei Bibliotheken fehlen dort, obwohl sie eingebunden sind: Raqm und aom. Ihre
+Texte liegen deshalb im Ordner lizenzen/ dieses Repositorys. Damit diese Kopien
+nicht unbemerkt überflüssig werden, wird vor dem Ablegen nachgesehen, ob die
+Bibliothek noch in Pillow steckt.
 
 Aufruf:  python lizenztexte_sammeln.py [Zielordner]
 """
@@ -20,14 +24,36 @@ Aufruf:  python lizenztexte_sammeln.py [Zielordner]
 from __future__ import annotations
 
 import importlib.metadata as metadata
+import importlib.util
 import shutil
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 # Die Pakete, die im Bündel landen. colorama zieht pip als Abhängigkeit von
 # qrcode mit, PyInstaller nimmt es aber nicht auf - geprüft an der fertigen
 # EXE von 1.1.7, in der weder colorama noch pypng vorkommt.
 PAKETE = ("qrcode", "Pillow", "pyinstaller")
+
+
+class Eingebunden(NamedTuple):
+    """Eine Bibliothek in Pillow, deren Text in Pillows Lizenzdatei fehlt."""
+
+    name: str
+    modul: str        # Erweiterungsmodul, in das sie einkompiliert ist
+    kennung: bytes    # Zeichenkette, die nur mit ihr im Modul steht
+    datei: str        # Lizenztext im Ordner lizenzen/
+
+
+LIZENZORDNER = Path(__file__).resolve().parent / "lizenzen"
+
+# Raqm nennt sich selbst nicht. Pillow bindet den Lader fuer FriBiDi aber nur
+# zusammen mit Raqm ein, deshalb belegt dessen Symbolname auch Raqm. "raqm" selbst
+# taugt nicht als Kennung: Pillows Fehlermeldungen enthalten es immer.
+EINGEBUNDEN = (
+    Eingebunden("Raqm", "PIL._imagingft", b"fribidi_get_bidi_types", "Raqm-MIT.txt"),
+    Eingebunden("aom", "PIL._avif", b"AOMedia Project AV1", "aom-BSD-2-Clause.txt"),
+)
 
 # Dateinamen, unter denen Pakete ihre Lizenz ablegen. Die Schreibweise und der
 # Ort sind nicht einheitlich: qrcode legt LICENSE direkt in die .dist-info,
@@ -44,10 +70,12 @@ MINDESTGROESSE = 500
 KOPF = """Lizenztexte der Komponenten im QR-Code-Generator
 ================================================
 
-Diese Sammlung entsteht beim Bauen der Windows-EXE aus den Paketen, die dafür
-installiert wurden - die Texte passen deshalb genau zu der EXE, die daneben
-liegt. Welche Komponente was tut und unter welcher Lizenz steht, steht in
-DRITTANBIETER-LIZENZEN.md.
+Diese Sammlung entsteht beim Bauen der Windows-EXE. Die Texte mit einer
+Versionsnummer im Namen stammen aus den Paketen, die dafür installiert wurden,
+und passen deshalb genau zu der EXE, die daneben liegt. Die Texte ohne
+Versionsnummer gehören zu Bibliotheken, die in Pillow stecken, in dessen
+Lizenzdatei aber fehlen. Welche Komponente was tut und unter welcher Lizenz
+steht, steht in DRITTANBIETER-LIZENZEN.md.
 
 Enthalten:
 
@@ -98,6 +126,21 @@ def python_lizenz() -> Path:
     return pfad
 
 
+def eingebundene_lizenz(teil: Eingebunden) -> Path:
+    """Der Lizenztext einer eingebundenen Bibliothek, sofern sie noch da ist."""
+    spec = importlib.util.find_spec(teil.modul)
+    if spec is None or spec.origin is None:
+        raise SystemExit(f"{teil.modul} ist nicht installiert - ob {teil.name} "
+                         "eingebunden ist, lässt sich nicht feststellen.")
+    if teil.kennung not in Path(spec.origin).read_bytes():
+        raise SystemExit(f"{teil.name} ist in {teil.modul} nicht mehr zu finden. Bitte "
+                         "EINGEBUNDEN und DRITTANBIETER-LIZENZEN.md nachziehen.")
+    pfad = LIZENZORDNER / teil.datei
+    if not pfad.is_file():
+        raise SystemExit(f"Der Lizenztext von {teil.name} fehlt ({pfad}).")
+    return pfad
+
+
 def ablegen(quelle: Path, ziel: Path, name: str, schon_da: set[str]) -> str:
     """Einen Lizenztext ablegen - und dabei nichts stillschweigend verlieren."""
     if name in schon_da:
@@ -138,6 +181,10 @@ def main(ziel: Path) -> None:
             if not name.lower().endswith(".txt"):
                 name += ".txt"
             zeilen.append(f"  {ablegen(datei, ziel, name, abgelegt)}")
+
+    for teil in EINGEBUNDEN:
+        quelle = eingebundene_lizenz(teil)
+        zeilen.append(f"  {ablegen(quelle, ziel, quelle.name, abgelegt)}")
 
     quelle = python_lizenz()
     name = f"Python-{'.'.join(map(str, sys.version_info[:3]))}-{quelle.name}"
