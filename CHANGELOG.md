@@ -22,9 +22,23 @@ die Versionsnummern folgen der [Semantischen Versionierung](https://semver.org/l
   stand an einer dritten Stelle ohne Wächter: Der neueste Abschnitt hier und
   `VERSION` konnten auseinanderlaufen, ohne dass etwas rot wird – dieselbe
   Fehlerklasse wie beim Dateikopf. Ein zweiter Test vergleicht beide.
+- **Dem Release fehlten zwei Lizenztexte.** Raqm (MIT) und aom (BSD 2-Clause)
+  stecken in der EXE, weil Pillow sie einbindet, stehen aber nicht in Pillows
+  Lizenzdatei. In `QR-Code-Generator-lizenztexte.zip` von 1.1.8 fehlen sie
+  deshalb, und Raqm war auch in `DRITTANBIETER-LIZENZEN.md` nicht genannt. Beide
+  Texte liegen jetzt im Ordner `lizenzen/` und kommen beim Bauen dazu.
+- **Die CI prüft Python 3.9 unter Linux auf Ubuntu 24.04.** `ubuntu-latest` ist
+  inzwischen Ubuntu 26.04, und dafür bietet GitHub kein Python 3.9 mehr an – die
+  Läufe wurden rot, ohne dass am Programm etwas falsch war. Die Untergrenze
+  bleibt Python 3.9.
 
 ### Geändert
 
+- **Die EXE wird mit Pillow 13.0.0 gebaut** (vorher 12.3.0). Die neue Fassung
+  schließt Sicherheitslücken vor allem beim Öffnen und erneuten Speichern
+  fremder Bilder. Der QR-Code-Generator öffnet keine Bilder, sondern zeichnet
+  seine Ausgabe selbst. Wer das Skript benutzt, ist frei in der Fassung; Pillow 13
+  setzt Python 3.11 voraus.
 - **Die fremde Action im Release-Workflow hängt an einem Commit-Hash.** Sie
   war an den Tag `v3` gebunden, und sie läuft in dem einen Job, der
   Schreibrecht auf das Repository hat. Ein Tag ist verschiebbar: Wer das
