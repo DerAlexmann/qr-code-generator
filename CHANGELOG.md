@@ -9,6 +9,12 @@ die Versionsnummern folgen der [Semantischen Versionierung](https://semver.org/l
 
 <!-- Neue Einträge hier sammeln, bis die nächste Version getaggt wird. -->
 
+## [1.1.9] – 2026-12-22
+
+Diese Version ändert am Programm selbst nichts. Die EXE entsteht mit einer
+neuen Fassung von Pillow, und zwei Lizenztexte, die dem Release fehlten, liegen
+jetzt bei.
+
 ### Behoben
 
 - **Die erste Zeile von `qr_generator.py` nannte noch 1.1.7.** Die
@@ -31,6 +37,8 @@ die Versionsnummern folgen der [Semantischen Versionierung](https://semver.org/l
   inzwischen Ubuntu 26.04, und dafür bietet GitHub kein Python 3.9 mehr an – die
   Läufe wurden rot, ohne dass am Programm etwas falsch war. Die Untergrenze
   bleibt Python 3.9.
+- **Die Bildschirmfotos zeigen wieder die aktuelle Version.** Sie nannten noch
+  1.1.7 und Pillow 12.3.0.
 
 ### Geändert
 
